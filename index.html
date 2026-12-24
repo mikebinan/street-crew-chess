@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Street Crew Chess</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      --day-primary: #d98a2b;
+      --day-bg: rgba(59, 38, 20, 0.92);
+      --night-primary: #7c6cf0;
+      --night-bg: rgba(28, 26, 46, 0.92);
+      --tile-highlight: rgba(245, 185, 66, 0.35);
+      --tile-selected: rgba(69, 224, 138, 0.35);
+      --tile-legal: rgba(69, 224, 138, 0.65);
+    }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0f12;
+      color: #f0ece4;
+      font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    /* Windowed 16:9 Shell (never starts fullscreen) */
+    .game-shell {
+      position: relative;
+      width: 1024px;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #181c22;
+      border: 3px solid #323740;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8);
+      user-select: none;
+    }
+    .game-shell:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      aspect-ratio: auto;
+      border-radius: 0;
+      border: none;
+    }
+
+    /* 1. BACKGROUND PLACEHOLDER */
+    .scenery-layer {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      background-image:
+        radial-gradient(circle at 18% 22%, rgba(217, 138, 43, 0.14), transparent 50%),
+        radial-gradient(circle at 82% 20%, rgba(124, 108, 240, 0.14), transparent 45%),
+        linear-gradient(180deg, #242933 0%, #15181e 100%);
+      z-index: 1;
+    }
+
+    /* Top HUD */
+    .top-hud {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(22, 26, 32, 0.92);
+      border: 1px solid #3c4452;
+      border-radius: 6px;
+      padding: 6px 16px;
+      z-index: 50;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .pips { display: flex; gap: 4px; }
+    .pip { width: 8px; height: 8px; border-radius: 50%; }
+    .pip.day { background: var(--day-primary); }
+    .pip.night { background: var(--night-primary); }
+
+    /* Captured Tray */
+    .bottom-left-tray {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(18, 22, 28, 0.9);
+      border: 1px solid #3a424e;
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 50;
+    }
+    .tray-slot {
+      min-width: 24px;
+      height: 28px;
+      padding: 0 5px;
+      background: rgba(30, 36, 46, 0.8);
+      border: 1px solid #4a5464;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #cbd5e1;
+    }
+
+    /* Bottom-Right Controls */
+    .bottom-right-hud {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 50;
+    }
+    .pill-btn {
+      background: rgba(24, 28, 36, 0.92);
+      color: #e2e8f0;
+      border: 1px solid #3e4756;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    .pill-btn:hover:not(:disabled) { background: #2d3542; border-color: #556174; }
+    .pill-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Board Stage */
+    .board-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      perspective: 1100px;
+    }
+    .board-stage.shake { animation: stageShake 0.25s linear; }
+
+    /* 2. BOARD WRAPPER & PLACEHOLDER */
+    .board-wrap {
+      transform: rotateX(40deg);
+      transform-style: preserve-3d;
+      position: relative;
+      margin-top: 26px;
+      padding: 10px;
+      background: rgba(20, 24, 30, 0.72);
+      border: 4px solid #16191f;
+      border-radius: 8px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+      transition: transform 0.25s ease;
+    }
+    .board-wrap.zoom { transform: rotateX(40deg) scale(1.05); }
+
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, 60px);
+      grid-template-rows: repeat(8, 56px);
+      position: relative;
+      transform-style: preserve-3d;
+      background-size: 100% 100%;
+      background-position: center;
+      border: 2px solid rgba(235, 224, 200, 0.35);
+    }
+
+    .tile {
+      width: 60px;
+      height: 56px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: visible;
+      transform-style: preserve-3d;
+    }
+    .tile.light { background: rgba(214, 207, 194, 0.14); }
+    .tile.dark  { background: rgba(30, 34, 42, 0.28); }
+    .tile.selected { background: var(--tile-selected); box-shadow: inset 0 0 0 3px #45e08a; }
+    .tile.last-move { background: var(--tile-highlight); }
+    .tile.legal::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--tile-legal);
+      border: 2px solid #111;
+      z-index: 3;
+    }
+
+    .tile-coord {
+      position: absolute;
+      font-size: 8px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.45);
+      pointer-events: none;
+    }
+    .tile-coord.rank { top: 3px; left: 4px; }
+    .tile-coord.file { bottom: 2px; right: 4px; }
+
+    /* 3. UPRIGHT GAME PIECES
+       The board is tilted 40 degrees. The artwork counter-rotates to stay upright,
+       while the base remains on the board surface. */
+    .piece-base {
+      position: absolute;
+      width: 39px;
+      height: 12px;
+      left: 50%;
+      bottom: 1px;
+      transform: translateX(-50%) translateZ(2px);
+      transform-style: preserve-3d;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #bd8750 0%, #8a5731 55%, #59351f 100%);
+      border: 2px solid #21160f;
+      box-shadow: 0 3px 0 #392317, 0 6px 8px rgba(0, 0, 0, 0.65);
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .piece-standee {
+      position: absolute;
+      width: 74px;
+      height: 91px;
+      left: 50%;
+      bottom: 7px;
+      transform: translateX(-50%) rotateX(-40deg);
+      transform-origin: 50% 100%;
+      transform-style: preserve-3d;
+      backface-visibility: visible;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .sprite-asset {
+      display: block;
+      width: 72px;
+      height: 88px;
+      object-fit: contain;
+      object-position: bottom center;
+      /* Layered silhouette shadows create a small cardboard-like side edge. */
+      filter:
+        drop-shadow(1px 0 0 rgba(25, 15, 9, 0.95))
+        drop-shadow(2px 1px 0 rgba(25, 15, 9, 0.8))
+        drop-shadow(0 5px 4px rgba(0, 0, 0, 0.6));
+      z-index: 2;
+    }
+
+    .attack-strip {
+      width: 72px;
+      height: 88px;
+      background-repeat: no-repeat;
+      background-size: 400% 100%;
+      animation: playAttack 0.45s steps(4) forwards;
+      filter: drop-shadow(2px 2px 0 rgba(25, 15, 9, 0.8))
+              drop-shadow(0 5px 4px rgba(0, 0, 0, 0.6));
+      z-index: 3;
+    }
+    .badge-slot {
+      width: 40px;
+      height: 52px;
+      border-radius: 8px 8px 4px 4px;
+      border: 2px solid #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 16px;
+      line-height: 1;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+      z-index: 2;
+    }
+    .badge-slot span { font-size: 7px; font-weight: 800; text-transform: uppercase; margin-top: 2px; }
+    .piece-standee.w .badge-slot { background: var(--day-bg); color: var(--day-primary); border-color: var(--day-primary); }
+    .piece-standee.b .badge-slot { background: var(--night-bg); color: var(--night-primary); border-color: var(--night-primary); }
+
+    @keyframes playAttack {
+      from { background-position: 0% 0%; }
+      to { background-position: 100% 0%; }
+    }
+
+    .slam-fx {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.6);
+      font-size: 50px;
+      font-weight: 900;
+      color: #ffcf40;
+      -webkit-text-stroke: 3px #111;
+      text-shadow: 4px 4px 0 #d9381e;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 60;
+      transition: transform 0.15s ease, opacity 0.2s ease;
+    }
+    .slam-fx.show { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(-6deg); }
+
+    /* Splash Menu */
+    .splash-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(14, 17, 22, 0.94);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .splash-overlay.hidden { display: none; }
+    .splash-card {
+      background: #1b1f26;
+      border: 2px solid var(--day-primary);
+      border-radius: 12px;
+      padding: 28px;
+      text-align: center;
+      max-width: 360px;
+      width: 90%;
+    }
+    .splash-card h1 { font-size: 24px; color: var(--day-primary); margin-bottom: 6px; }
+    .splash-card p { font-size: 13px; color: #94a3b8; margin-bottom: 20px; }
+    .btn-group { display: flex; flex-direction: column; gap: 10px; }
+    .btn-group button {
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #111;
+      cursor: pointer;
+    }
+    .btn-cpu { background: var(--day-primary); color: #111; }
+    .btn-pvp { background: var(--night-primary); color: #fff; }
+
+    @keyframes stageShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 3px); }
+      40% { transform: translate(6px, -3px); }
+      60% { transform: translate(-4px, -2px); }
+      80% { transform: translate(4px, 2px); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-shell" id="gameShell">
+    <div class="scenery-layer" id="scenery"></div>
+
+    <div class="splash-overlay" id="splash">
+      <div class="splash-card">
+        <h1>STREET CREW CHESS</h1>
+        <p>Choose your match mode to enter the arena.</p>
+        <div class="btn-group">
+          <button class="btn-cpu" id="startCpuBtn">Play vs Computer</button>
+          <button class="btn-pvp" id="startPvpBtn">2 Player Mode (Local)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-hud">
+      <div class="pips"><div class="pip day"></div><div class="pip day"></div><div class="pip day"></div></div>
+      <div id="status">Day Crew to Move</div>
+      <div class="pips"><div class="pip night"></div><div class="pip night"></div><div class="pip night"></div></div>
+    </div>
+
+    <div class="bottom-left-tray" id="capturedTray">
+      <div class="tray-slot">—</div>
+    </div>
+
+    <div class="board-stage" id="stage">
+      <div class="board-wrap" id="boardWrap">
+        <div class="chess-board" id="board"></div>
+      </div>
+    </div>
+
+    <div class="slam-fx" id="slamFx">SLAM!</div>
+
+    <div class="bottom-right-hud">
+      <button class="pill-btn" id="undoBtn" disabled>Undo</button>
+      <button class="pill-btn" id="menuBtn">Menu</button>
+      <button class="pill-btn" id="resetBtn">Reset</button>
+      <button class="pill-btn" id="fullscreenBtn">Fullscreen</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // DROP YOUR ART PATHS HERE WHEN READY
+    // ==========================================
+    const ASSETS = {
+  background: 'assets/alley-bg.jpg',
+  boardTexture: 'assets/asphalt-board.png'
+};
+
+const SPRITES = {
+  wp: { idle: 'sprites/wr_idle.png', attackSheet: 'sprites/wp_attack_4frame.png', defeat: 'sprites/wp_defeat.png' },
+  wr: { idle: 'sprites/wr_idle.png', attackSheet: 'sprites/wr_attack_4frame.png', defeat: 'sprites/wr_defeat.png' },
+  wn: { idle: 'sprites/wn_idle.png', attackSheet: 'sprites/wn_attack_4frame.png', defeat: 'sprites/wn_defeat.png' },
+  wb: { idle: 'sprites/wb_idle.png', attackSheet: 'sprites/wb_attack_4frame.png', defeat: 'sprites/wb_defeat.png' },
+  wq: { idle: 'sprites/wq_idle.png', attackSheet: 'sprites/wq_attack_4frame.png', defeat: 'sprites/wq_defeat.png' },
+  wk: { idle: 'sprites/wk_idle.png', attackSheet: 'sprites/wk_attack_4frame.png', defeat: 'sprites/wk_defeat.png' },
+  bp: { idle: 'sprites/bp_idle.png', attackSheet: 'sprites/bp_attack_4frame.png', defeat: 'sprites/bp_defeat.png' },
+  br: { idle: 'sprites/br_idle.png', attackSheet: 'sprites/br_attack_4frame.png', defeat: 'sprites/br_defeat.png' },
+  bn: { idle: 'sprites/bn_idle.png', attackSheet: 'sprites/bn_attack_4frame.png', defeat: 'sprites/bn_defeat.png' },
+  bb: { idle: 'sprites/bb_idle.png', attackSheet: 'sprites/bb_attack_4frame.png', defeat: 'sprites/bb_defeat.png' },
+  bq: { idle: 'sprites/bq_idle.png', attackSheet: 'sprites/bq_attack_4frame.png', defeat: 'sprites/bq_defeat.png' },
+  bk: { idle: 'sprites/bk_idle.png', attackSheet: 'sprites/bk_attack_4frame.png', defeat: 'sprites/bk_defeat.png' }
+};
+
+    // Apply optional background & board textures
+    const sceneryEl = document.getElementById('scenery');
+    const boardEl = document.getElementById('board');
+    if (ASSETS.background) sceneryEl.style.backgroundImage = `url('${ASSETS.background}')`;
+    if (ASSETS.boardTexture) boardEl.style.backgroundImage = `url('${ASSETS.boardTexture}')`;
+
+    const game = new Chess();
+    const gameShell = document.getElementById('gameShell');
+    const splashEl = document.getElementById('splash');
+    const statusEl = document.getElementById('status');
+    const trayEl = document.getElementById('capturedTray');
+    const stageEl = document.getElementById('stage');
+    const wrapEl = document.getElementById('boardWrap');
+    const slamFxEl = document.getElementById('slamFx');
+    const undoBtn = document.getElementById('undoBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const pieceNames = { p: 'Pawn', r: 'Rook', n: 'Knight', b: 'Bishop', q: 'Queen', k: 'King' };
+    const slamWords = ['SLAM!', 'BONK!', 'WHACK!', 'CRASH!', 'CLAMPED!'];
+    const pieceValues = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+    let mode = 'cpu';
+    let selectedSq = null;
+    let legalTargets = [];
+    let moveHistory = [];
+    let cpuThinking = false;
+    let activeAttack = null;
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      const position = game.board();
+      const lastMove = moveHistory.length ? moveHistory[moveHistory.length - 1] : null;
+      const now = Date.now();
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = files[c] + (8 - r);
+          const tile = document.createElement('div');
+          tile.className = `tile ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+          if (selectedSq === sq) tile.classList.add('selected');
+          if (lastMove && (lastMove.from === sq || lastMove.to === sq)) tile.classList.add('last-move');
+          if (legalTargets.includes(sq)) tile.classList.add('legal');
+
+          tile.addEventListener('click', () => handleTileClick(sq));
+
+          if (c === 0) {
+            const rankLbl = document.createElement('span');
+            rankLbl.className = 'tile-coord rank';
+            rankLbl.textContent = 8 - r;
+            tile.appendChild(rankLbl);
+          }
+          if (r === 7) {
+            const fileLbl = document.createElement('span');
+            fileLbl.className = 'tile-coord file';
+            fileLbl.textContent = files[c];
+            tile.appendChild(fileLbl);
+          }
+
+          const piece = position[r][c];
+          if (piece) {
+            const key = piece.color + piece.type;
+            const cfg = SPRITES[key];
+            const isAttacking = activeAttack && activeAttack.sq === sq && activeAttack.until > now;
+            const hasSprite = Boolean((isAttacking && cfg?.attackSheet) || cfg?.idle);
+
+            // The base stays aligned with the tilted board. Only the character art
+            // counter-rotates, which makes it read as an upright physical standee.
+            const base = document.createElement('div');
+            base.className = 'piece-base';
+            base.style.zIndex = 8 + r;
+            tile.appendChild(base);
+
+            const standee = document.createElement('div');
+            standee.className = `piece-standee ${piece.color}${hasSprite ? ' custom-art' : ''}`;
+            standee.style.zIndex = 10 + r;
+
+            if (isAttacking && cfg?.attackSheet) {
+              standee.innerHTML = `<div class="attack-strip" style="background-image:url('${cfg.attackSheet}')"></div>`;
+            } else if (cfg?.idle) {
+              standee.innerHTML = `<img class="sprite-asset" src="${cfg.idle}" alt="${pieceNames[piece.type]}" />`;
+            } else {
+              standee.innerHTML = `
+                <div class="badge-slot">${piece.type.toUpperCase()}<span>${pieceNames[piece.type]}</span></div>
+              `;
+            }
+            tile.appendChild(standee);
+          }
+          boardEl.appendChild(tile);
+        }
+      }
+
+      // Update captured tray
+      const captured = moveHistory.filter(m => m.captured).map(m => m.captured.toUpperCase());
+      trayEl.innerHTML = captured.length
+        ? captured.slice(-8).map(p => `<div class="tray-slot">${p}</div>`).join('')
+        : '<div class="tray-slot">—</div>';
+
+      undoBtn.disabled = moveHistory.length === 0 || cpuThinking;
+
+      if (game.game_over()) {
+        statusEl.textContent = game.in_checkmate()
+          ? `CHECKMATE! ${game.turn() === 'w' ? 'NIGHT CREW' : 'DAY CREW'} WINS`
+          : 'DRAW MATCH';
+      } else if (cpuThinking) {
+        statusEl.textContent = 'NIGHT CREW AI THINKING...';
+      } else {
+        statusEl.textContent = `${game.turn() === 'w' ? 'DAY CREW' : 'NIGHT CREW'} TO MOVE${game.in_check() ? ' (CHECK!)' : ''}`;
+      }
+    }
+
+    function handleTileClick(sq) {
+      if (game.game_over() || cpuThinking) return;
+      if (mode === 'cpu' && game.turn() === 'b') return;
+
+      if (selectedSq && legalTargets.includes(sq)) {
+        const move = game.move({ from: selectedSq, to: sq, promotion: 'q' });
+        selectedSq = null;
+        legalTargets = [];
+        if (move) {
+          moveHistory.push(move);
+          if (move.captured) triggerCaptureFX(move);
+          renderBoard();
+
+          if (mode === 'cpu' && !game.game_over() && game.turn() === 'b') {
+            cpuThinking = true;
+            renderBoard();
+            setTimeout(makeBestCpuMove, 300);
+          }
+          return;
+        }
+      }
+
+      const piece = game.get(sq);
+      if (piece && piece.color === game.turn()) {
+        selectedSq = sq;
+        legalTargets = game.moves({ square: sq, verbose: true }).map(m => m.to);
+      } else {
+        selectedSq = null;
+        legalTargets = [];
+      }
+      renderBoard();
+    }
+
+    function undoMove() {
+      if (cpuThinking || moveHistory.length === 0) return;
+      const steps = mode === 'cpu' && game.turn() === 'w' && moveHistory.length >= 2 ? 2 : 1;
+      for (let i = 0; i < steps; i++) {
+        game.undo();
+        moveHistory.pop();
+      }
+      selectedSq = null;
+      legalTargets = [];
+      activeAttack = null;
+      renderBoard();
+    }
+
+    function evaluateBoard() {
+      const board = game.board();
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+          const bonus = (r >= 2 && r <= 5 && c >= 2 && c <= 5) ? 12 : 0;
+          const val = pieceValues[p.type] + bonus;
+          score += p.color === 'b' ? val : -val;
+        }
+      }
+      return score;
+    }
+
+    function minimax(depth, alpha, beta, isMax) {
+      if (depth === 0 || game.game_over()) {
+        if (game.in_checkmate()) return isMax ? -99999 : 99999;
+        return evaluateBoard();
+      }
+      const moves = game.moves();
+      if (isMax) {
+        let best = -Infinity;
+        for (const m of moves) {
+          game.move(m);
+          best = Math.max(best, minimax(depth - 1, alpha, beta, false));
+          game.undo();
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const m of moves) {
+          game.move(m);
+          best = Math.min(best, minimax(depth - 1, alpha, beta, true));
+          game.undo();
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function makeBestCpuMove() {
+      const moves = game.moves({ verbose: true });
+      let bestMove = moves[0], bestScore = -Infinity;
+      for (const m of moves) {
+        game.move(m);
+        const score = minimax(1, -Infinity, Infinity, false);
+        game.undo();
+        if (score > bestScore) { bestScore = score; bestMove = m; }
+      }
+      cpuThinking = false;
+      if (bestMove) {
+        const played = game.move(bestMove);
+        moveHistory.push(played);
+        if (played.captured) triggerCaptureFX(played);
+      }
+      renderBoard();
+    }
+
+    function triggerCaptureFX(move) {
+      const key = move.color + move.piece;
+      if (SPRITES[key]?.attackSheet) {
+        activeAttack = { sq: move.to, key, until: Date.now() + 450 };
+        setTimeout(() => { activeAttack = null; renderBoard(); }, 460);
+      }
+      slamFxEl.textContent = slamWords[Math.floor(Math.random() * slamWords.length)];
+      slamFxEl.classList.add('show');
+      stageEl.classList.add('shake');
+      wrapEl.classList.add('zoom');
+      setTimeout(() => {
+        slamFxEl.classList.remove('show');
+        stageEl.classList.remove('shake');
+        wrapEl.classList.remove('zoom');
+      }, 450);
+    }
+
+    function startGame(selectedMode) {
+      mode = selectedMode;
+      game.reset();
+      selectedSq = null;
+      legalTargets = [];
+      moveHistory = [];
+      activeAttack = null;
+      cpuThinking = false;
+      splashEl.classList.add('hidden');
+      renderBoard();
+    }
+
+    document.getElementById('startCpuBtn').addEventListener('click', () => startGame('cpu'));
+    document.getElementById('startPvpBtn').addEventListener('click', () => startGame('pvp'));
+    document.getElementById('undoBtn').addEventListener('click', undoMove);
+    document.getElementById('menuBtn').addEventListener('click', () => splashEl.classList.remove('hidden'));
+    document.getElementById('resetBtn').addEventListener('click', () => startGame(mode));
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) gameShell.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenBtn.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
+    });
+
+    renderBoard();
+  </script>
+</body>
+</html>

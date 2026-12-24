@@ -14,6 +14,8 @@
       --tile-highlight: rgba(245, 185, 66, 0.35);
       --tile-selected: rgba(69, 224, 138, 0.35);
       --tile-legal: rgba(69, 224, 138, 0.65);
+      --tile-width: 66px;
+      --tile-height: 62px;
     }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -167,8 +169,8 @@
 
     .chess-board {
       display: grid;
-      grid-template-columns: repeat(8, 60px);
-      grid-template-rows: repeat(8, 56px);
+      grid-template-columns: repeat(8, var(--tile-width));
+      grid-template-rows: repeat(8, var(--tile-height));
       position: relative;
       transform-style: preserve-3d;
       background-size: 100% 100%;
@@ -177,8 +179,8 @@
     }
 
     .tile {
-      width: 60px;
-      height: 56px;
+      width: var(--tile-width);
+      height: var(--tile-height);
       position: relative;
       display: flex;
       align-items: center;

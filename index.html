@@ -245,7 +245,8 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
       z-index: 10;
     }
 
@@ -500,6 +501,23 @@ const SPRITES = {
             const standee = document.createElement('div');
             standee.className = `piece-standee ${piece.color}${hasSprite ? ' custom-art' : ''}`;
             standee.style.zIndex = 10 + r;
+
+            // Make the full visible character area clickable, not just its base.
+            // Stop propagation so the tile handler does not process the same click twice.
+            standee.setAttribute('role', 'button');
+            standee.setAttribute('tabindex', '0');
+            standee.setAttribute('aria-label', `Select ${piece.color === 'w' ? 'Day Crew' : 'Night Crew'} ${pieceNames[piece.type]}`);
+            standee.addEventListener('click', (event) => {
+              event.stopPropagation();
+              handleTileClick(sq);
+            });
+            standee.addEventListener('keydown', (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                event.stopPropagation();
+                handleTileClick(sq);
+              }
+            });
 
             if (isAttacking && cfg?.attackSheet) {
               standee.innerHTML = `<div class="attack-strip" style="background-image:url('${cfg.attackSheet}')"></div>`;

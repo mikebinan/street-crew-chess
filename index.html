@@ -245,8 +245,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      pointer-events: auto;
-      cursor: pointer;
+      pointer-events: none;
       z-index: 10;
     }
 
@@ -501,23 +500,7 @@ const SPRITES = {
             const standee = document.createElement('div');
             standee.className = `piece-standee ${piece.color}${hasSprite ? ' custom-art' : ''}`;
             standee.style.zIndex = 10 + r;
-
-            // Make the full visible character area clickable, not just its base.
-            // Stop propagation so the tile handler does not process the same click twice.
-            standee.setAttribute('role', 'button');
-            standee.setAttribute('tabindex', '0');
-            standee.setAttribute('aria-label', `Select ${piece.color === 'w' ? 'Day Crew' : 'Night Crew'} ${pieceNames[piece.type]}`);
-            standee.addEventListener('click', (event) => {
-              event.stopPropagation();
-              handleTileClick(sq);
-            });
-            standee.addEventListener('keydown', (event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                event.stopPropagation();
-                handleTileClick(sq);
-              }
-            });
+            standee.dataset.square = sq;
 
             if (isAttacking && cfg?.attackSheet) {
               standee.innerHTML = `<div class="attack-strip" style="background-image:url('${cfg.attackSheet}')"></div>`;
@@ -585,6 +568,36 @@ const SPRITES = {
       }
       renderBoard();
     }
+
+    // Screen-space piece hit testing:
+    // The standees counter-rotate against the tilted board, so their visible
+    // screen area does not match the tile's transformed click area. Check each
+    // standee's actual screen bounding box before allowing the tile click through.
+    boardEl.addEventListener('click', (event) => {
+      const x = event.clientX;
+      const y = event.clientY;
+
+      const hit = Array.from(boardEl.querySelectorAll('.piece-standee[data-square]'))
+        .map((standee) => {
+          const rect = standee.getBoundingClientRect();
+          return {
+            square: standee.dataset.square,
+            z: Number(standee.style.zIndex) || 0,
+            rect
+          };
+        })
+        .filter(({ rect }) =>
+          x >= rect.left && x <= rect.right &&
+          y >= rect.top && y <= rect.bottom
+        )
+        .sort((a, b) => b.z - a.z)[0];
+
+      if (hit) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handleTileClick(hit.square);
+      }
+    }, true);
 
     function undoMove() {
       if (cpuThinking || moveHistory.length === 0) return;

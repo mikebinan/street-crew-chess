@@ -464,11 +464,13 @@ const SPRITES = {
           const sq = files[c] + (8 - r);
           const tile = document.createElement('div');
           tile.className = `tile ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+          tile.dataset.square = sq;
+          tile.dataset.row = r;
+          tile.dataset.col = c;
           if (selectedSq === sq) tile.classList.add('selected');
           if (lastMove && (lastMove.from === sq || lastMove.to === sq)) tile.classList.add('last-move');
           if (legalTargets.includes(sq)) tile.classList.add('legal');
 
-          tile.addEventListener('click', () => handleTileClick(sq));
 
           if (c === 0) {
             const rankLbl = document.createElement('span');
@@ -536,6 +538,64 @@ const SPRITES = {
       }
     }
 
+
+    // ==========================================
+    // PROXIMITY MOUSE INPUT
+    // Resolves clicks against the visible, transformed board in screen space.
+    // This avoids relying on the browser's hit-testing of the tilted 3D plane.
+    // ==========================================
+    boardEl.addEventListener('click', (event) => {
+      const tiles = Array.from(boardEl.querySelectorAll('.tile[data-square]'));
+      if (!tiles.length) return;
+
+      const centers = tiles.map((tile) => {
+        const rect = tile.getBoundingClientRect();
+        return {
+          tile,
+          square: tile.dataset.square,
+          row: Number(tile.dataset.row),
+          col: Number(tile.dataset.col),
+          x: rect.left + rect.width / 2,
+          y: rect.top + rect.height / 2
+        };
+      });
+
+      // Find the square whose visible screen-space center is closest to the click.
+      let nearest = null;
+      let nearestDistance = Infinity;
+
+      for (const point of centers) {
+        const distance = Math.hypot(event.clientX - point.x, event.clientY - point.y);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = point;
+        }
+      }
+
+      if (!nearest) return;
+
+      // Estimate local square spacing from its adjacent squares. This gives the
+      // click a generous proximity radius while preventing distant page clicks
+      // from being interpreted as board moves.
+      const neighbors = centers.filter((point) =>
+        Math.abs(point.row - nearest.row) + Math.abs(point.col - nearest.col) === 1
+      );
+
+      const localSpacing = neighbors.length
+        ? Math.min(...neighbors.map((point) =>
+            Math.hypot(point.x - nearest.x, point.y - nearest.y)
+          ))
+        : 56;
+
+      const hitRadius = localSpacing * 0.82;
+
+      if (nearestDistance <= hitRadius) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        handleTileClick(nearest.square);
+      }
+    }, true);
+
     function handleTileClick(sq) {
       if (game.game_over() || cpuThinking) return;
       if (mode === 'cpu' && game.turn() === 'b') return;
@@ -568,36 +628,6 @@ const SPRITES = {
       }
       renderBoard();
     }
-
-    // Screen-space piece hit testing:
-    // The standees counter-rotate against the tilted board, so their visible
-    // screen area does not match the tile's transformed click area. Check each
-    // standee's actual screen bounding box before allowing the tile click through.
-    boardEl.addEventListener('click', (event) => {
-      const x = event.clientX;
-      const y = event.clientY;
-
-      const hit = Array.from(boardEl.querySelectorAll('.piece-standee[data-square]'))
-        .map((standee) => {
-          const rect = standee.getBoundingClientRect();
-          return {
-            square: standee.dataset.square,
-            z: Number(standee.style.zIndex) || 0,
-            rect
-          };
-        })
-        .filter(({ rect }) =>
-          x >= rect.left && x <= rect.right &&
-          y >= rect.top && y <= rect.bottom
-        )
-        .sort((a, b) => b.z - a.z)[0];
-
-      if (hit) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        handleTileClick(hit.square);
-      }
-    }, true);
 
     function undoMove() {
       if (cpuThinking || moveHistory.length === 0) return;

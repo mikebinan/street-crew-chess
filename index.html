@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Street Crew Chess</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <style>
@@ -16,6 +16,7 @@
       --tile-legal: rgba(69, 224, 138, 0.65);
       --tile-width: 66px;
       --tile-height: 62px;
+      --board-tilt: 40deg;
     }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -25,10 +26,12 @@
       color: #f0ece4;
       font-family: system-ui, -apple-system, sans-serif;
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 12px;
+      overflow: hidden;
     }
 
     /* Windowed 16:9 Shell (never starts fullscreen) */
@@ -47,6 +50,7 @@
     .game-shell:fullscreen {
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       aspect-ratio: auto;
       border-radius: 0;
       border: none;
@@ -188,6 +192,8 @@
       cursor: pointer;
       overflow: visible;
       transform-style: preserve-3d;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
     .tile.light { background: rgba(214, 207, 194, 0.14); }
     .tile.dark  { background: rgba(30, 34, 42, 0.28); }
@@ -215,8 +221,7 @@
     .tile-coord.file { bottom: 2px; right: 4px; }
 
     /* 3. UPRIGHT GAME PIECES
-       The board is tilted 40 degrees. The artwork counter-rotates to stay upright,
-       while the base remains on the board surface. */
+       The artwork counter-rotates to stay upright while the base remains on the board. */
     .piece-base {
       position: absolute;
       width: 39px;
@@ -359,111 +364,223 @@
       80% { transform: translate(4px, 2px); }
     }
 
-    
-/* MOBILE / NARROW EMBED FIX */
-body {
-  container-type: inline-size;
-}
 
-@container (max-width: 700px) {
+    /* =========================================================
+       RESPONSIVE LAYOUT
+       Gameplay and board logic are intentionally unchanged.
+       ========================================================= */
 
-  body {
-    width: 100%;
-    min-height: 100dvh;
-    padding: 0;
-    overflow: hidden;
-  }
+    @media screen and (max-width: 700px) {
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        min-width: 0;
+        min-height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
 
-  .game-shell {
-    width: 100%;
-    height: 100dvh;
-    max-width: none;
-    aspect-ratio: auto;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+      body {
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
 
-  .top-hud {
-    top: max(12px, env(safe-area-inset-top));
-    left: 50%;
-    max-width: calc(100% - 24px);
-    gap: 9px;
-    padding: 8px 12px;
-    font-size: clamp(9px, 2.8cqw, 11px);
-    white-space: nowrap;
-  }
+      :root {
+        --tile-width: min(
+          66px,
+          calc((100vw - 30px) / 8.25),
+          calc((100dvh - 170px) / 8)
+        );
+        --tile-height: calc(var(--tile-width) * 0.94);
+        --board-tilt: 24deg;
+      }
 
-  .board-stage {
-    inset: 65px 0 calc(76px + env(safe-area-inset-bottom));
-    align-items: center;
-    justify-content: center;
-  }
+      .game-shell {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        max-width: none;
+        aspect-ratio: auto;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
 
-  :root {
-    --tile-width: min(
-      66px,
-      calc((100cqw - 36px) / 8.25),
-      calc((100dvh - 190px) / 8)
-    );
-    --tile-height: calc(var(--tile-width) * 0.94);
-    --board-tilt: 24deg;
-  }
+      .top-hud {
+        top: max(10px, env(safe-area-inset-top));
+        left: 50%;
+        max-width: calc(100% - 20px);
+        gap: 8px;
+        padding: 7px 11px;
+        font-size: clamp(9px, 2.8vw, 11px);
+        white-space: nowrap;
+      }
 
-  .board-wrap {
-    margin: 0;
-    padding: 7px;
-  }
+      .board-stage {
+        inset: 54px 0 calc(70px + env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: visible;
+      }
 
-  .board-wrap,
-  .board-wrap.zoom {
-    transform: rotateX(var(--board-tilt));
-  }
+      .board-wrap {
+        margin: 0;
+        padding: 7px;
+      }
 
-  .piece-base {
-    width: calc(var(--tile-width) * 0.62);
-    height: calc(var(--tile-width) * 0.19);
-  }
+      .board-wrap,
+      .board-wrap.zoom {
+        transform: rotateX(var(--board-tilt));
+      }
 
-  .piece-standee {
-    width: calc(var(--tile-width) * 1.12);
-    height: calc(var(--tile-width) * 1.38);
-    bottom: 4px;
-    transform: translateX(-50%) rotateX(calc(-1 * var(--board-tilt)));
-  }
+      .board-wrap.zoom {
+        transform: rotateX(var(--board-tilt)) scale(1.05);
+      }
 
-  .sprite-asset,
-  .attack-strip {
-    width: calc(var(--tile-width) * 1.08);
-    height: calc(var(--tile-width) * 1.32);
-  }
+      .piece-base {
+        width: calc(var(--tile-width) * 0.62);
+        height: calc(var(--tile-width) * 0.19);
+      }
 
-  .bottom-left-tray {
-    display: none;
-  }
+      .piece-standee {
+        width: calc(var(--tile-width) * 1.12);
+        height: calc(var(--tile-width) * 1.38);
+        bottom: 4px;
+        transform: translateX(-50%) rotateX(calc(-1 * var(--board-tilt)));
+      }
 
-  .bottom-right-hud {
-    left: 10px;
-    right: 10px;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 7px;
-  }
+      .sprite-asset,
+      .attack-strip {
+        width: calc(var(--tile-width) * 1.08);
+        height: calc(var(--tile-width) * 1.32);
+      }
 
-  .pill-btn {
-    min-width: 0;
-    min-height: 44px;
-    padding: 5px 2px;
-    font-size: clamp(9px, 2.5cqw, 11px);
-    white-space: nowrap;
-  }
+      .attack-strip {
+        background-size: 400% 100%;
+      }
 
-  .splash-card {
-    width: min(90%, 360px);
-    padding: 22px;
-  }
-}
+      .badge-slot {
+        width: calc(var(--tile-width) * 0.72);
+        height: calc(var(--tile-width) * 0.94);
+        font-size: 13px;
+      }
+
+      .badge-slot span {
+        font-size: 6px;
+      }
+
+      .bottom-left-tray {
+        display: none;
+      }
+
+      .bottom-right-hud {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 7px;
+      }
+
+      .pill-btn {
+        min-width: 0;
+        min-height: 44px;
+        padding: 5px 3px;
+        font-size: clamp(9px, 2.5vw, 11px);
+        line-height: 1.15;
+        white-space: nowrap;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .splash-card {
+        width: min(90%, 360px);
+        padding: 22px;
+      }
+
+      .splash-card h1 {
+        font-size: clamp(19px, 5vw, 24px);
+      }
+
+      .btn-group button {
+        min-height: 44px;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .slam-fx {
+        font-size: clamp(32px, 10vw, 50px);
+        -webkit-text-stroke-width: 2px;
+      }
+    }
+
+    /* Landscape phones: use the available width and height together. */
+    @media screen and (max-width: 900px) and (orientation: landscape),
+           screen and (max-height: 500px) and (orientation: landscape) {
+      :root {
+        --tile-width: min(
+          66px,
+          calc((100vw - 34px) / 8.25),
+          calc((100dvh - 112px) / 8)
+        );
+        --tile-height: calc(var(--tile-width) * 0.94);
+        --board-tilt: 22deg;
+      }
+
+      .top-hud {
+        top: max(4px, env(safe-area-inset-top));
+        padding: 4px 9px;
+        gap: 7px;
+      }
+
+      .board-stage {
+        inset: 38px 0 calc(54px + env(safe-area-inset-bottom));
+      }
+
+      .bottom-right-hud {
+        bottom: max(4px, env(safe-area-inset-bottom));
+        left: 10px;
+        right: 10px;
+        gap: 6px;
+      }
+
+      .pill-btn {
+        min-height: 38px;
+        padding: 4px 2px;
+      }
+    }
+
+    @media screen and (max-width: 360px) and (orientation: portrait) {
+      .top-hud {
+        gap: 5px;
+        padding-right: 7px;
+        padding-left: 7px;
+      }
+
+      .pips {
+        gap: 2px;
+      }
+
+      .pip {
+        width: 6px;
+        height: 6px;
+      }
+
+      .bottom-right-hud {
+        left: 7px;
+        right: 7px;
+        gap: 5px;
+      }
+
+      .pill-btn {
+        font-size: 9px;
+      }
+    }
 
   </style>
 </head>

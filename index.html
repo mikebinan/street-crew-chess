@@ -358,6 +358,113 @@
       60% { transform: translate(-4px, -2px); }
       80% { transform: translate(4px, 2px); }
     }
+
+    
+/* MOBILE / NARROW EMBED FIX */
+body {
+  container-type: inline-size;
+}
+
+@container (max-width: 700px) {
+
+  body {
+    width: 100%;
+    min-height: 100dvh;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .game-shell {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .top-hud {
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    max-width: calc(100% - 24px);
+    gap: 9px;
+    padding: 8px 12px;
+    font-size: clamp(9px, 2.8cqw, 11px);
+    white-space: nowrap;
+  }
+
+  .board-stage {
+    inset: 65px 0 calc(76px + env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: center;
+  }
+
+  :root {
+    --tile-width: min(
+      66px,
+      calc((100cqw - 36px) / 8.25),
+      calc((100dvh - 190px) / 8)
+    );
+    --tile-height: calc(var(--tile-width) * 0.94);
+    --board-tilt: 24deg;
+  }
+
+  .board-wrap {
+    margin: 0;
+    padding: 7px;
+  }
+
+  .board-wrap,
+  .board-wrap.zoom {
+    transform: rotateX(var(--board-tilt));
+  }
+
+  .piece-base {
+    width: calc(var(--tile-width) * 0.62);
+    height: calc(var(--tile-width) * 0.19);
+  }
+
+  .piece-standee {
+    width: calc(var(--tile-width) * 1.12);
+    height: calc(var(--tile-width) * 1.38);
+    bottom: 4px;
+    transform: translateX(-50%) rotateX(calc(-1 * var(--board-tilt)));
+  }
+
+  .sprite-asset,
+  .attack-strip {
+    width: calc(var(--tile-width) * 1.08);
+    height: calc(var(--tile-width) * 1.32);
+  }
+
+  .bottom-left-tray {
+    display: none;
+  }
+
+  .bottom-right-hud {
+    left: 10px;
+    right: 10px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .pill-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 2px;
+    font-size: clamp(9px, 2.5cqw, 11px);
+    white-space: nowrap;
+  }
+
+  .splash-card {
+    width: min(90%, 360px);
+    padding: 22px;
+  }
+}
+
   </style>
 </head>
 <body>

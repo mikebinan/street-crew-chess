@@ -913,14 +913,17 @@ const SPRITES = {
     }
 
 function makeBestCpuMove() {
-  const aiMoveObj = jsChessEngine.aiMove(game.fen(), 2); // level 0–4
-  const [fromKey, toKey] = Object.entries(aiMoveObj)[0];
-  const from = fromKey.toLowerCase();
-  const to = toKey.toLowerCase();
-
+  const moves = game.moves({ verbose: true });
+  let bestMove = moves[0], bestScore = -Infinity;
+  for (const m of moves) {
+    game.move(m);
+    const score = minimax(1, -Infinity, Infinity, false);
+    game.undo();
+    if (score > bestScore) { bestScore = score; bestMove = m; }
+  }
   cpuThinking = false;
-  const played = game.move({ from, to, promotion: 'q' });
-  if (played) {
+  if (bestMove) {
+    const played = game.move(bestMove);
     moveHistory.push(played);
     if (played.captured) triggerCaptureFX(played);
   }

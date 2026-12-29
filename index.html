@@ -19,7 +19,14 @@
       --board-tilt: 40deg;
     }
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
 
     body {
       background: #0d0f12;
@@ -31,14 +38,14 @@
       align-items: center;
       justify-content: center;
       padding: 12px;
-      overflow: hidden;
     }
 
-    /* Windowed 16:9 Shell (never starts fullscreen) */
+    /* Windowed Shell (never starts fullscreen; scrolls vertically if viewport is short) */
     .game-shell {
       position: relative;
       width: 1024px;
       max-width: 100%;
+      min-height: 680px;
       aspect-ratio: 4 / 3;
       background: #181c22;
       border: 3px solid #323740;
@@ -51,9 +58,11 @@
       width: 100vw;
       height: 100vh;
       height: 100dvh;
+      min-height: 0;
       aspect-ratio: auto;
       border-radius: 0;
       border: none;
+      overflow: hidden;
     }
 
     /* 1. BACKGROUND PLACEHOLDER */
@@ -220,8 +229,7 @@
     .tile-coord.rank { top: 3px; left: 4px; }
     .tile-coord.file { bottom: 2px; right: 4px; }
 
-    /* 3. UPRIGHT GAME PIECES
-       The artwork counter-rotates to stay upright while the base remains on the board. */
+    /* 3. UPRIGHT GAME PIECES */
     .piece-base {
       position: absolute;
       width: 39px;
@@ -262,7 +270,6 @@
       height: 88px;
       object-fit: contain;
       object-position: bottom center;
-      /* Layered silhouette shadows create a small cardboard-like side edge. */
       filter:
         drop-shadow(1px 0 0 rgba(25, 15, 9, 0.95))
         drop-shadow(2px 1px 0 rgba(25, 15, 9, 0.8))
@@ -364,34 +371,37 @@
       80% { transform: translate(4px, 2px); }
     }
 
-
     /* =========================================================
-       RESPONSIVE LAYOUT
-       Gameplay and board logic are intentionally unchanged.
+       RESPONSIVE & SCROLLABLE LAYOUT
        ========================================================= */
+
+    @media screen and (max-height: 760px) and (min-width: 701px) {
+      body {
+        align-items: flex-start;
+      }
+    }
 
     @media screen and (max-width: 700px) {
       html,
       body {
         width: 100%;
-        height: 100%;
+        height: auto;
         min-width: 0;
-        min-height: 100%;
+        min-height: 100dvh;
         margin: 0;
         padding: 0;
-        overflow: hidden;
+        overflow-x: hidden;
+        overflow-y: auto;
       }
 
       body {
-        min-height: 100vh;
-        min-height: 100dvh;
+        display: block;
       }
 
       :root {
         --tile-width: min(
           66px,
-          calc((100vw - 30px) / 8.25),
-          calc((100dvh - 170px) / 8)
+          calc((100vw - 30px) / 8.25)
         );
         --tile-height: calc(var(--tile-width) * 0.94);
         --board-tilt: 24deg;
@@ -400,19 +410,28 @@
       .game-shell {
         position: relative;
         width: 100vw;
-        height: 100vh;
-        height: 100dvh;
+        min-height: 100dvh;
+        height: auto;
         max-width: none;
         aspect-ratio: auto;
         border: 0;
         border-radius: 0;
         box-shadow: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+        gap: 12px;
+        overflow: visible;
       }
 
       .top-hud {
-        top: max(10px, env(safe-area-inset-top));
-        left: 50%;
-        max-width: calc(100% - 20px);
+        position: relative;
+        top: auto;
+        left: auto;
+        transform: none;
+        margin: 0 auto;
+        max-width: 100%;
         gap: 8px;
         padding: 7px 11px;
         font-size: clamp(9px, 2.8vw, 11px);
@@ -420,7 +439,10 @@
       }
 
       .board-stage {
-        inset: 54px 0 calc(70px + env(safe-area-inset-bottom));
+        position: relative;
+        inset: auto;
+        flex: 1 0 auto;
+        min-height: calc(var(--tile-height) * 8 + 72px);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -478,13 +500,14 @@
       }
 
       .bottom-right-hud {
-        position: absolute;
-        left: 10px;
-        right: 10px;
-        bottom: max(10px, env(safe-area-inset-bottom));
+        position: relative;
+        left: auto;
+        right: auto;
+        bottom: auto;
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 7px;
+        width: 100%;
       }
 
       .pill-btn {
@@ -519,33 +542,23 @@
       }
     }
 
-    /* Landscape phones: use the available width and height together. */
     @media screen and (max-width: 900px) and (orientation: landscape),
            screen and (max-height: 500px) and (orientation: landscape) {
       :root {
         --tile-width: min(
           66px,
-          calc((100vw - 34px) / 8.25),
-          calc((100dvh - 112px) / 8)
+          calc((100vw - 34px) / 8.25)
         );
         --tile-height: calc(var(--tile-width) * 0.94);
         --board-tilt: 22deg;
       }
 
       .top-hud {
-        top: max(4px, env(safe-area-inset-top));
         padding: 4px 9px;
         gap: 7px;
       }
 
-      .board-stage {
-        inset: 38px 0 calc(54px + env(safe-area-inset-bottom));
-      }
-
       .bottom-right-hud {
-        bottom: max(4px, env(safe-area-inset-bottom));
-        left: 10px;
-        right: 10px;
         gap: 6px;
       }
 
@@ -572,8 +585,6 @@
       }
 
       .bottom-right-hud {
-        left: 7px;
-        right: 7px;
         gap: 5px;
       }
 
@@ -581,7 +592,6 @@
         font-size: 9px;
       }
     }
-
   </style>
 </head>
 <body>
@@ -631,26 +641,25 @@
     // DROP YOUR ART PATHS HERE WHEN READY
     // ==========================================
     const ASSETS = {
-  background: 'assets/alley-bg.jpg',
+      background: 'assets/alley-bg.jpg',
       boardTexture: null
-};
+    };
 
-const SPRITES = {
-  wp: { idle: 'sprites/wp_idle.png', attackSheet: 'sprites/wp_attack_4frame.png', defeat: 'sprites/wp_defeat.png' },
-  wr: { idle: 'sprites/wr_idle.png', attackSheet: 'sprites/wr_attack_4frame.png', defeat: 'sprites/wr_defeat.png' },
-  wn: { idle: 'sprites/wn_idle.png', attackSheet: 'sprites/wn_attack_4frame.png', defeat: 'sprites/wn_defeat.png' },
-  wb: { idle: 'sprites/wb_idle.png', attackSheet: 'sprites/wb_attack_4frame.png', defeat: 'sprites/wb_defeat.png' },
-  wq: { idle: 'sprites/wq_idle.png', attackSheet: 'sprites/wq_attack_4frame.png', defeat: 'sprites/wq_defeat.png' },
-  wk: { idle: 'sprites/wk_idle.png', attackSheet: 'sprites/wk_attack_4frame.png', defeat: 'sprites/wk_defeat.png' },
-  bp: { idle: 'sprites/bp_idle.png', attackSheet: 'sprites/bp_attack_4frame.png', defeat: 'sprites/bp_defeat.png' },
-  br: { idle: 'sprites/br_idle.png', attackSheet: 'sprites/br_attack_4frame.png', defeat: 'sprites/br_defeat.png' },
-  bn: { idle: 'sprites/bn_idle.png', attackSheet: 'sprites/bn_attack_4frame.png', defeat: 'sprites/bn_defeat.png' },
-  bb: { idle: 'sprites/bb_idle.png', attackSheet: 'sprites/bb_attack_4frame.png', defeat: 'sprites/bb_defeat.png' },
-  bq: { idle: 'sprites/bq_idle.png', attackSheet: 'sprites/bq_attack_4frame.png', defeat: 'sprites/bq_defeat.png' },
-  bk: { idle: 'sprites/bk_idle.png', attackSheet: 'sprites/bk_attack_4frame.png', defeat: 'sprites/bk_defeat.png' }
-};
+    const SPRITES = {
+      wp: { idle: 'sprites/wp_idle.png', attackSheet: 'sprites/wp_attack_4frame.png', defeat: 'sprites/wp_defeat.png' },
+      wr: { idle: 'sprites/wr_idle.png', attackSheet: 'sprites/wr_attack_4frame.png', defeat: 'sprites/wr_defeat.png' },
+      wn: { idle: 'sprites/wn_idle.png', attackSheet: 'sprites/wn_attack_4frame.png', defeat: 'sprites/wn_defeat.png' },
+      wb: { idle: 'sprites/wb_idle.png', attackSheet: 'sprites/wb_attack_4frame.png', defeat: 'sprites/wb_defeat.png' },
+      wq: { idle: 'sprites/wq_idle.png', attackSheet: 'sprites/wq_attack_4frame.png', defeat: 'sprites/wq_defeat.png' },
+      wk: { idle: 'sprites/wk_idle.png', attackSheet: 'sprites/wk_attack_4frame.png', defeat: 'sprites/wk_defeat.png' },
+      bp: { idle: 'sprites/bp_idle.png', attackSheet: 'sprites/bp_attack_4frame.png', defeat: 'sprites/bp_defeat.png' },
+      br: { idle: 'sprites/br_idle.png', attackSheet: 'sprites/br_attack_4frame.png', defeat: 'sprites/br_defeat.png' },
+      bn: { idle: 'sprites/bn_idle.png', attackSheet: 'sprites/bn_attack_4frame.png', defeat: 'sprites/bn_defeat.png' },
+      bb: { idle: 'sprites/bb_idle.png', attackSheet: 'sprites/bb_attack_4frame.png', defeat: 'sprites/bb_defeat.png' },
+      bq: { idle: 'sprites/bq_idle.png', attackSheet: 'sprites/bq_attack_4frame.png', defeat: 'sprites/bq_defeat.png' },
+      bk: { idle: 'sprites/bk_idle.png', attackSheet: 'sprites/bk_attack_4frame.png', defeat: 'sprites/bk_defeat.png' }
+    };
 
-    // Apply optional background & board textures
     const sceneryEl = document.getElementById('scenery');
     const boardEl = document.getElementById('board');
     if (ASSETS.background) sceneryEl.style.backgroundImage = `url('${ASSETS.background}')`;
@@ -697,7 +706,6 @@ const SPRITES = {
           if (lastMove && (lastMove.from === sq || lastMove.to === sq)) tile.classList.add('last-move');
           if (legalTargets.includes(sq)) tile.classList.add('legal');
 
-
           if (c === 0) {
             const rankLbl = document.createElement('span');
             rankLbl.className = 'tile-coord rank';
@@ -718,8 +726,6 @@ const SPRITES = {
             const isAttacking = activeAttack && activeAttack.sq === sq && activeAttack.until > now;
             const hasSprite = Boolean((isAttacking && cfg?.attackSheet) || cfg?.idle);
 
-            // The base stays aligned with the tilted board. Only the character art
-            // counter-rotates, which makes it read as an upright physical standee.
             const base = document.createElement('div');
             base.className = 'piece-base';
             base.style.zIndex = 8 + r;
@@ -745,7 +751,6 @@ const SPRITES = {
         }
       }
 
-      // Update captured tray
       const captured = moveHistory.filter(m => m.captured).map(m => m.captured.toUpperCase());
       trayEl.innerHTML = captured.length
         ? captured.slice(-8).map(p => `<div class="tray-slot">${p}</div>`).join('')
@@ -764,12 +769,6 @@ const SPRITES = {
       }
     }
 
-
-    // ==========================================
-    // PROXIMITY MOUSE INPUT
-    // Resolves clicks against the visible, transformed board in screen space.
-    // This avoids relying on the browser's hit-testing of the tilted 3D plane.
-    // ==========================================
     boardEl.addEventListener('click', (event) => {
       const tiles = Array.from(boardEl.querySelectorAll('.tile[data-square]'));
       if (!tiles.length) return;
@@ -786,7 +785,6 @@ const SPRITES = {
         };
       });
 
-      // Find the square whose visible screen-space center is closest to the click.
       let nearest = null;
       let nearestDistance = Infinity;
 
@@ -800,9 +798,6 @@ const SPRITES = {
 
       if (!nearest) return;
 
-      // Estimate local square spacing from its adjacent squares. This gives the
-      // click a generous proximity radius while preventing distant page clicks
-      // from being interpreted as board moves.
       const neighbors = centers.filter((point) =>
         Math.abs(point.row - nearest.row) + Math.abs(point.col - nearest.col) === 1
       );
@@ -912,23 +907,23 @@ const SPRITES = {
       }
     }
 
-function makeBestCpuMove() {
-  const moves = game.moves({ verbose: true });
-  let bestMove = moves[0], bestScore = -Infinity;
-  for (const m of moves) {
-    game.move(m);
-    const score = minimax(1, -Infinity, Infinity, false);
-    game.undo();
-    if (score > bestScore) { bestScore = score; bestMove = m; }
-  }
-  cpuThinking = false;
-  if (bestMove) {
-    const played = game.move(bestMove);
-    moveHistory.push(played);
-    if (played.captured) triggerCaptureFX(played);
-  }
-  renderBoard();
-}
+    function makeBestCpuMove() {
+      const moves = game.moves({ verbose: true });
+      let bestMove = moves[0], bestScore = -Infinity;
+      for (const m of moves) {
+        game.move(m);
+        const score = minimax(1, -Infinity, Infinity, false);
+        game.undo();
+        if (score > bestScore) { bestScore = score; bestMove = m; }
+      }
+      cpuThinking = false;
+      if (bestMove) {
+        const played = game.move(bestMove);
+        moveHistory.push(played);
+        if (played.captured) triggerCaptureFX(played);
+      }
+      renderBoard();
+    }
 
     function triggerCaptureFX(move) {
       const key = move.color + move.piece;
